@@ -478,6 +478,8 @@ body{font-family:Inter,InterVariable,sans-serif}
 .sidebar .legal-contents-drawer details[open]>summary::before{content:'▾'}
 .sidebar .legal-contents-drawer .is-current>.contents-link,
 .sidebar .legal-contents-drawer .contains-current>details>summary{font-weight:400}
+.sidebar .fixed-nav .navlist a,.sidebar .explore-section .navlist a{font-size:.78rem}
+.sidebar .fixed-nav .legal-contents-drawer .contents-link,.sidebar .fixed-nav .legal-contents-drawer details>summary{font-size:.72rem}
 ''')
 
 # Funnel Folly gallery and essay layout.
