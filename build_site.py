@@ -449,7 +449,7 @@ body{font-family:Inter,InterVariable,sans-serif}
 .main-column[data-page-act] .content-card>.page-tree:has(> .block-item > .block-toggle){padding-left:1.6rem}
 .main-column[data-page-act] .content-card>.page-tree>.block-item{padding:.25rem 0}
 .main-column[data-page-act] .content-card .block-toggle{left:-.7rem}
-.main-column[data-page-act] .content-card .block-text{line-height:1.25}
+.main-column[data-page-act] .content-card .block-text{font-size:18px;line-height:1.25}
 .main-column[data-page-act] .content-card .legal-line{grid-template-columns:2.2em minmax(0,1fr);column-gap:0;line-height:1.25}
 .main-column[data-page-act] .content-card .legal-line-indent-1{margin-left:2.3em}
 .main-column[data-page-act] .content-card .legal-line-indent-2{margin-left:4.6em}
