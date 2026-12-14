@@ -2,7 +2,7 @@
 """Build a static Planning Act knowledge website from a Logseq EDN datom export.
 Usage: python build_site.py input.edn output-directory
 """
-import ast, collections, html, json, re, shutil, sys, unicodedata, urllib.parse
+import ast, collections, html, json, re, shutil, sys, unicodedata
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
@@ -207,11 +207,10 @@ def render_legal_text(s, prefix=''):
 def reference_href(ref,from_root=False):
     prefix='pages/' if from_root else ''
     target=pages[ref['target_page_id']]
-    focus='?focus='+urllib.parse.quote(target['title'])
-    if ref['kind']=='page': return prefix+target['slug']+'.html'+focus
+    if ref['kind']=='page': return prefix+target['slug']+'.html'
     b=block_info.get(ref['id'])
-    if not b: return prefix+target['slug']+'.html'+focus
-    return prefix+pages[b['page_id']]['slug']+'.html'+focus+'#block-'+(b['uuid'] or f'id-{b["id"]}')
+    if not b: return prefix+target['slug']+'.html'
+    return prefix+pages[b['page_id']]['slug']+'.html#block-'+(b['uuid'] or f'id-{b["id"]}')
 
 def merge_references(page_id):
     merged={}
@@ -253,6 +252,8 @@ def is_concept_or_actor(p):
     return any(str(x).casefold() in {'concept','actor','concepts'} for x in tag_titles(p['tags']))
 def reference_section(page_id,from_root=False,grouped=False):
     contents_page_ids={page['id'] for page in contents_page_by_act.values()}
+    if page_id in contents_page_ids:
+        return ''
     items=[ref for ref in merge_references(page_id) if ref['page_id'] not in contents_page_ids]
     if not grouped:
         return '<section class="reference-section"><h2 class="section-heading">References</h2>'+reference_box('References',items,from_root,True)+'</section>'
@@ -312,13 +313,14 @@ def comparison_section(page_id):
     controls='<div class="block-controls"><div class="block-toggle-controls"><button type="button" class="button" id="expand-all">Expand all</button><button type="button" class="button" id="collapse-all">Collapse all</button></div></div>'
     return '<section class="act-comparison">'+controls+'<div class="act-comparison-grid">'+pane('Planning Act 2026','pa',pa_content,pa_refs)+pane('Natural Environment Act 2026','nea',nea_content,nea_refs)+'</div>'+extras+'</section>'
 
-def render_block(eid,seen,prefix=''):
+def render_block(eid,seen,prefix='',collapse_by_default=False):
     if eid in seen or eid not in block_info: return ''
     seen.add(eid); b=block_info[eid]; uid=b['uuid'] or f'id-{eid}'
     title_html=render_legal_text(b['title'],prefix)
-    child_ids=children.get(eid,[]); kids=''.join(render_block(k,seen,prefix) for k in child_ids)
-    toggle='<button class="block-toggle" type="button" aria-expanded="true" aria-label="Collapse block" title="Collapse/expand block">−</button>' if child_ids else ''
-    child_html=f'<ul class="block-children">{kids}</ul>' if child_ids else ''
+    child_ids=children.get(eid,[]); kids=''.join(render_block(k,seen,prefix,collapse_by_default) for k in child_ids)
+    collapsed=collapse_by_default and bool(child_ids)
+    toggle=(f'<button class="block-toggle" type="button" aria-expanded="{str(not collapsed).lower()}" aria-label="{"Expand" if collapsed else "Collapse"} block" title="Collapse/expand block">{"+" if collapsed else "−"}</button>' if child_ids else '')
+    child_html=f'<ul class="block-children"{" hidden" if collapsed else ""}>{kids}</ul>' if child_ids else ''
     return f'<li class="block-item" id="block-{html.escape(uid)}">{toggle}<div class="block-text">{title_html}</div>{child_html}</li>'
 
 def render_contents_item(eid, current_page_id, prefix=''):
@@ -449,7 +451,7 @@ body{font-family:Inter,InterVariable,sans-serif}
 .main-column[data-page-act] .content-card>.page-tree{list-style:none;margin:0;padding:0}
 .main-column[data-page-act] .content-card>.page-tree:has(> .block-item > .block-toggle){padding-left:1.6rem}
 .main-column[data-page-act] .content-card>.page-tree>.block-item{padding:.25rem 0}
-.main-column[data-page-act] .content-card .block-toggle{left:-.7rem}
+.main-column[data-page-act] .content-card .block-toggle{left:-1.6rem}
 .main-column[data-page-act] .content-card .block-text{font-size:18px;line-height:1.25}
 .main-column[data-page-act] .content-card .legal-line{grid-template-columns:2.2em minmax(0,1fr);column-gap:0;line-height:1.25}
 .main-column[data-page-act] .content-card .legal-line-indent-1{margin-left:2.3em}
@@ -548,7 +550,7 @@ function applyActView(){const params=new URLSearchParams(location.search),page=d
 function bindBlockToggles(){document.querySelectorAll('.block-toggle').forEach(btn=>btn.addEventListener('click',()=>{const li=btn.closest('.block-item');const kids=li.querySelector(':scope > .block-children');if(!kids)return;const open=btn.getAttribute('aria-expanded')==='true';kids.hidden=open;btn.setAttribute('aria-expanded',String(!open));btn.textContent=open?'+':'−';btn.setAttribute('aria-label',open?'Expand block':'Collapse block')}));const ex=document.getElementById('expand-all'),co=document.getElementById('collapse-all');if(ex)ex.addEventListener('click',()=>document.querySelectorAll('.block-item > .block-children').forEach(ul=>{ul.hidden=false;const b=ul.parentElement.querySelector(':scope > .block-toggle');if(b){b.textContent='−';b.setAttribute('aria-expanded','true');b.setAttribute('aria-label','Collapse block')}}));if(co)co.addEventListener('click',()=>document.querySelectorAll('.block-item > .block-children').forEach(ul=>{ul.hidden=true;const b=ul.parentElement.querySelector(':scope > .block-toggle');if(b){b.textContent='+';b.setAttribute('aria-expanded','false');b.setAttribute('aria-label','Expand block')}}))}
 function bindReferenceFilters(){document.querySelectorAll('.reference-filter').forEach(input=>input.addEventListener('input',()=>{const box=input.closest('.reference-box'),q=input.value.trim().toLowerCase(),starts=box.dataset.filterMode==='starts';box.querySelectorAll('.reference-item').forEach(item=>{const hay=starts?(item.dataset.startText||''):(item.dataset.filterText||'');item.hidden=starts?!hay.startsWith(q):!hay.includes(q)})}))}
 if(new URLSearchParams(location.search).has("pane"))document.body.classList.add("pane-mode");
-function highlightQuery(){const params=new URLSearchParams(location.search),q=params.get('q')||params.get('focus');if(!q)return;const terms=q.trim().split(/\s+/).filter(Boolean).sort((a,b)=>b.length-a.length),patterns=terms.map(t=>new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi')),root=document.querySelector('main')||document.body,walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement&&!['SCRIPT','STYLE','MARK','INPUT','TEXTAREA'].includes(n.parentElement.tagName)&&terms.some(t=>n.nodeValue.toLowerCase().includes(t.toLowerCase()))?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}),nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);nodes.forEach(node=>{const text=node.nodeValue,frag=document.createDocumentFragment();let i=0;while(i<text.length){let found=null,matchIndex=text.length;for(const re of patterns){re.lastIndex=i;const m=re.exec(text);if(m&&m.index<matchIndex){found=m;matchIndex=m.index}}if(!found){frag.appendChild(document.createTextNode(text.slice(i)));break}if(matchIndex>i)frag.appendChild(document.createTextNode(text.slice(i,matchIndex)));const mark=document.createElement('mark');mark.className='search-highlight';mark.textContent=found[0];frag.appendChild(mark);i=matchIndex+found[0].length}node.parentNode.replaceChild(frag,node)});const first=root.querySelector('.search-highlight');if(first)setTimeout(()=>first.scrollIntoView({behavior:'smooth',block:'center'}),120)}
+function highlightQuery(){const params=new URLSearchParams(location.search),q=params.get('q');if(!q)return;const terms=q.trim().split(/\s+/).filter(Boolean).sort((a,b)=>b.length-a.length),patterns=terms.map(t=>new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi')),root=document.querySelector('main')||document.body,walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement&&!['SCRIPT','STYLE','MARK','INPUT','TEXTAREA'].includes(n.parentElement.tagName)&&terms.some(t=>n.nodeValue.toLowerCase().includes(t.toLowerCase()))?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}),nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);nodes.forEach(node=>{const text=node.nodeValue,frag=document.createDocumentFragment();let i=0;while(i<text.length){let found=null,matchIndex=text.length;for(const re of patterns){re.lastIndex=i;const m=re.exec(text);if(m&&m.index<matchIndex){found=m;matchIndex=m.index}}if(!found){frag.appendChild(document.createTextNode(text.slice(i)));break}if(matchIndex>i)frag.appendChild(document.createTextNode(text.slice(i,matchIndex)));const mark=document.createElement('mark');mark.className='search-highlight';mark.textContent=found[0];frag.appendChild(mark);i=matchIndex+found[0].length}node.parentNode.replaceChild(frag,node)});const first=root.querySelector('.search-highlight');if(first)setTimeout(()=>first.scrollIntoView({behavior:'smooth',block:'center'}),120)}
 applyActView();document.addEventListener('click',ev=>{const a=ev.target.closest('.view-switch a[data-view],.sidebar-view-switch a[data-view],.fixed-nav a[data-view]');if(!a)return;ev.preventDefault();const target=new URL(location.href);target.searchParams.set('view',normalizeActView(a.dataset.view));location.href=target.href});bindBlockToggles();bindReferenceFilters();bindRecentPages();highlightQuery();document.querySelectorAll('.side-provision-toggle').forEach(b=>b.addEventListener('click',()=>{const d=b.nextElementSibling;if(d)d.open=!d.open}));
 </script>'''
 
@@ -612,9 +614,10 @@ def provision_breadcrumb(page, from_root=True):
     # The final item is the current provision, already shown in the page title.
     if path and next((ref for ref in block_info[path[-1]]['refs'] if ref in pages),None)==page['id']:
         path=path[:-1]
-    if not path: return ''
     act_name={'pa':'Planning Act 2026','nea':'Natural Environment Act 2026','npd':'Illustrative National Policy Direction'}.get(page_act(page))
-    labels=[html.escape(act_name)] if act_name else []
+    if not act_name: return ''
+    act_link=nav_href(contents_page,from_root)
+    labels=[f'<a href="{html.escape(act_link,quote=True)}">{html.escape(act_name)}</a>']
     for bid in path:
         block=block_info[bid]
         raw_label=clean_text(block['title']).strip()
@@ -632,12 +635,20 @@ def provision_breadcrumb(page, from_root=True):
 
 # Render individual pages. Concept and actor pages use special reference grouping.
 for p in pages.values():
-    seen=set(); tree=''.join(render_block(bid,seen) for bid in children.get(p['id'],[]))
+    is_contents_page=p['id'] in {page['id'] for page in contents_page_by_act.values()}
+    seen=set(); tree=''.join(render_block(bid,seen,collapse_by_default=is_contents_page) for bid in children.get(p['id'],[]))
     resolved_tags=tag_titles(p['tags'])
     is_provision=any(str(t).casefold() == 'provision' for t in resolved_tags)
     hidden_provision_tags={'provision','prototypepurpose'}
     hidden_navigation_tags={'nea2026','pa2026','inpd'}
     is_inpd_page=page_has_tag(p['id'],'iNPD')
+    is_directive=page_act(p)=='npd' and is_inpd_page
+    npd_breadcrumb=''
+    if is_directive:
+        npd_contents_page=contents_page_by_act.get('npd')
+        if npd_contents_page:
+            npd_contents_href=nav_href(npd_contents_page,True)
+            npd_breadcrumb=f'<nav class="provision-breadcrumb" aria-label="Provision location"><ol><li><a href="{html.escape(npd_contents_href,quote=True)}">Illustrative National Policy Direction</a></li></ol></nav>'
     display_tags=[t for t in resolved_tags if t and not ((is_provision and (re.sub(r'[^a-z0-9]','',str(t).casefold()) in hidden_provision_tags or str(t).casefold().startswith('context:'))) or ((is_provision or is_inpd_page) and re.sub(r'[^a-z0-9]','',str(t).casefold()) in hidden_navigation_tags))]
     tags=''.join(f'<span class="tag">{html.escape(str(t))}</span>' for t in display_tags)
     provision_context=page_legal_reference(p)
@@ -655,16 +666,16 @@ for p in pages.values():
     toolbar_html=f'<div class="block-controls"><div class="block-toggle-controls">{controls}</div></div>' if toolbar else ''
     empty_tree='<li class="muted">No child blocks were found for this page.</li>'
     page_tree=tree or empty_tree
-    page_content=(comparison_section(p['id']) if is_comparison else f'<section class="content-card">{toolbar_html}<ul class="page-tree">{page_tree}</ul></section>{refs_html}')
-    page_tags_html=tags or ('' if is_provision or p['title'].casefold() == 'illustrative national policy direction' else '<a href="../index.html">Home</a>')
-    breadcrumb=provision_breadcrumb(p) if is_provision else ''
+    content_class='content-card npd-directive-content' if is_directive else 'content-card'
+    page_content=(comparison_section(p['id']) if is_comparison else f'<section class="{content_class}">{toolbar_html}<ul class="page-tree">{page_tree}</ul></section>{refs_html}')
+    page_tags_html=tags or ('' if is_provision or is_inpd_page or p['title'].casefold() == 'illustrative national policy direction' else '<a href="../index.html">Home</a>')
+    breadcrumb=provision_breadcrumb(p) if is_provision else npd_breadcrumb
     title_class='page-title provision-title' if is_provision else 'page-title'
     if is_provision:
         title_class += f' provision-title-{page_act(p)}'
     elif page_act(p)=='npd':
         title_class += ' provision-title-npd'
     legal_contents=''
-    is_directive=page_act(p)=='npd' and page_has_tag(p['id'],'iNPD')
     if is_provision or is_directive:
         contents_page=contents_page_by_act.get(page_act(p))
         if contents_page:
@@ -783,5 +794,6 @@ body{background:#f4f0e6}
  .main-column[data-page-act] .content-card .legal-line-indent-4{margin-left:5.4em}
  .main-column[data-page-act] .content-card .legal-line-indent-5{margin-left:6.75em}
 }
+.main-column[data-page-act="npd"] .npd-directive-content .block-children{list-style:none}
 ''')
 print(json.dumps(manifest,indent=2))
