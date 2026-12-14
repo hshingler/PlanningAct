@@ -746,4 +746,34 @@ essay_html = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><met
 
 manifest={'version':'2.1.0','built_at_nz':datetime.now(ZoneInfo('Pacific/Auckland')).isoformat(timespec='seconds'),'source_file':src.name,'datoms_parsed':count,'entities':len(entities),'pages':len(pages),'blocks_with_page':len(block_info),'pages_without_children':sum(not children.get(pid) for pid in pages),'generated_files':len(pages)+len(browse_categories)+5,'home_page':home_page['title'] if home_page else None,'pages_with_linked_references':sum(bool(incoming_linked.get(p['id'])) for p in pages.values()),'pages_with_unlinked_references':sum(bool(unlinked_refs.get(p['id'])) for p in pages.values()),'linked_reference_edges':sum(len(v) for v in incoming_linked.values()),'unlinked_reference_matches':sum(len(v) for v in unlinked_refs.values()),'browse_category_counts':{c['title']:len(c['items']) for c in browse_categories},'prototype_notes':['Version 2.1.0 adds default side-by-side Act comparisons for concept and actor pages.','Page and block titles are extracted from :block/title.','Block ordering uses the exported :block/order value.','UUID links resolve to human-readable page or block titles where available.','Saved and candidate references are merged and sorted numerically by statutory provision, then schedule.','Concept and actor pages group references by interpretation, RSP, LUP, NEP and other references.','Version 4 adds sticky graph navigation, recent pages, provision groups, page-jump controls, improved reference snippets and tag styling.','Unlinked references are candidate page-title matches and may include false positives.']}
 (out/'build-manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
+with (out/'assets/style.css').open('a',encoding='utf-8') as stylesheet:
+    stylesheet.write('''
+/* Editorial polish: readable measure, clearer legal text rhythm, and calmer header */
+.layout,.layout>*{min-width:0}
+.main-column[data-page-act]{width:100%;max-width:1160px;min-width:0}
+.main-column[data-page-act]>.page-title{max-width:1080px;font-size:clamp(2rem,3.1vw,2.85rem);line-height:1.08;letter-spacing:-.025em;margin:.15rem 0 .8rem}
+.main-column[data-page-act] .content-card{min-width:0;overflow-wrap:anywhere}
+.main-column[data-page-act] .content-card .block-item{padding:.34rem 0}
+.main-column[data-page-act] .content-card .block-text{font-size:18px;line-height:1.48;overflow-wrap:anywhere;word-break:normal}
+.main-column[data-page-act] .content-card .legal-line{line-height:1.48}
+.main-column[data-page-act] .content-card .legal-text-line{line-height:1.48}
+.main-column[data-page-act] .content-card .legal-line-indent-1{margin-left:1.9em}
+.main-column[data-page-act] .content-card .legal-line-indent-2{margin-left:3.8em}
+.main-column[data-page-act] .content-card .legal-line-indent-3{margin-left:5.7em}
+.main-column[data-page-act] .content-card .legal-line-indent-4{margin-left:7.6em}
+.main-column[data-page-act] .content-card .legal-line-indent-5{margin-left:9.5em}
+body{background:#f4f0e6}
+.top{background:#f4f0e6;border-bottom-color:#c9c1b2}
+.sidebar{background:transparent;padding:8px 14px 8px 0;border-right-color:#d9d1c2}
+.main-column[data-page-act] .content-card{background:transparent;border:0;border-radius:0;padding:0}
+@media(max-width:680px){
+ .main-column[data-page-act]>.page-title{font-size:clamp(1.8rem,7vw,2.25rem)}
+ .main-column[data-page-act] .content-card .block-text{font-size:17px;line-height:1.48}
+ .main-column[data-page-act] .content-card .legal-line-indent-1{margin-left:1.35em}
+ .main-column[data-page-act] .content-card .legal-line-indent-2{margin-left:2.7em}
+ .main-column[data-page-act] .content-card .legal-line-indent-3{margin-left:4.05em}
+ .main-column[data-page-act] .content-card .legal-line-indent-4{margin-left:5.4em}
+ .main-column[data-page-act] .content-card .legal-line-indent-5{margin-left:6.75em}
+}
+''')
 print(json.dumps(manifest,indent=2))
